@@ -1,0 +1,10 @@
+.git
+laporan
+notebooks
+results
+runs
+splits
+scripts
+**/__pycache__
+*.pyc
+*.ipynb
