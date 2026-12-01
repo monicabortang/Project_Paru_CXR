@@ -128,9 +128,16 @@ def main():
     res.to_csv(run_dir / f"gradcam_{name}.csv", index=False)
 
     cols = ["pointing_game", "energy_in_box", "iou@0.5", "box_area_frac", "border_energy"]
+    # pembanding CAM acak/seragam: energi sebanding luas area, titik puncak jatuh acak
+    b = int(size * 0.10)
+    border_frac = 1 - ((size - 2 * b) / size) ** 2
     summ = {"n_positive": len(res),
+            "scenario": ck["scenario"], "test": Path(a.test_csv).stem.replace("preds_", ""),
             "all_positive": res[cols].mean().round(4).to_dict(),
-            "true_positive": res[res.tp == 1][cols].mean().round(4).to_dict()}
+            "true_positive": res[res.tp == 1][cols].mean().round(4).to_dict(),
+            "baseline_acak": {"pointing_game": round(float(res.box_area_frac.mean()), 4),
+                              "energy_in_box": round(float(res.box_area_frac.mean()), 4),
+                              "border_energy": round(border_frac, 4)}}
     if "view" in res:
         summ["per_view"] = res.groupby("view")[cols].mean().round(4).to_dict("index")
     save_json(summ, run_dir / f"gradcam_summary_{name}.json")

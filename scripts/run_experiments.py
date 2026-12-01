@@ -16,6 +16,7 @@ Grup:
   natural  : S2_AP_natural, S3_PA_natural          x 2 model x seed 0      (4 run)
   s4       : S4_*_f1/f5/f10                        x 2 model x seed 0      (12 run)
   ablation : S1_all + CLAHE ; S1_all + pos_weight  x 2 model x seed 0      (4 run)
+  ablation_swin : Swin-T S1_all + CLAHE / pos_weight / LR 3e-5 / LR 3e-4   (4 run, Progress 7)
   smoke    : uji cepat 1 epoch, 256 citra (cek pipeline sebelum run panjang)
 """
 from __future__ import annotations
@@ -45,6 +46,11 @@ GROUPS = {
            for m in MODELS],
     "ablation": [("S1_all", m, 0, ["--clahe", "--tag", "_clahe"]) for m in MODELS]
                 + [("S1_all", m, 0, ["--pos_weight", "--tag", "_posw"]) for m in MODELS],
+    # Progress 7: ablasi & tuning LR untuk model utama (p5b hanya EfficientNet-B0)
+    "ablation_swin": [("S1_all", MODELS[1], 0, ["--clahe", "--tag", "_clahe"]),
+                      ("S1_all", MODELS[1], 0, ["--pos_weight", "--tag", "_posw"]),
+                      ("S1_all", MODELS[1], 0, ["--lr", "3e-5", "--tag", "_lr3e-5"]),
+                      ("S1_all", MODELS[1], 0, ["--lr", "3e-4", "--tag", "_lr3e-4"])],
     "smoke": [("S1_all", m, 0, ["--epochs", "1", "--max_train", "256", "--tag", "_smoke"])
               for m in MODELS],
 }

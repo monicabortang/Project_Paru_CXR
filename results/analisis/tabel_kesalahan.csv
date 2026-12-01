@@ -1,0 +1,29 @@
+model,kelompok,n,auc,sens,fpr
+EfficientNet-B0,negatif: Normal,1265,,,0.001 ± 0.000
+EfficientNet-B0,negatif: No Lung Opacity / Not Normal,1688,,,0.166 ± 0.003
+EfficientNet-B0,lesi kecil (0%-6% citra),286,,0.456 ± 0.034,
+EfficientNet-B0,lesi sedang (6%-14% citra),286,,0.603 ± 0.013,
+EfficientNet-B0,lesi besar (14%-100% citra),287,,0.864 ± 0.018,
+EfficientNet-B0,1 lesi,373,,0.490 ± 0.025,
+EfficientNet-B0,>=2 lesi,486,,0.757 ± 0.023,
+EfficientNet-B0,usia <40,1238,0.892 ± 0.006,0.685 ± 0.020,0.107 ± 0.009
+EfficientNet-B0,usia 40-59,1628,0.895 ± 0.008,0.652 ± 0.010,0.095 ± 0.004
+EfficientNet-B0,usia >=60,946,0.859 ± 0.006,0.560 ± 0.038,0.082 ± 0.002
+EfficientNet-B0,jenis kelamin F,1620,0.891 ± 0.005,0.634 ± 0.020,0.095 ± 0.006
+EfficientNet-B0,jenis kelamin M,2192,0.881 ± 0.005,0.646 ± 0.021,0.096 ± 0.004
+EfficientNet-B0,posisi AP,1739,0.840 ± 0.008,0.747 ± 0.010,0.222 ± 0.008
+EfficientNet-B0,posisi PA,2073,0.864 ± 0.006,0.276 ± 0.058,0.023 ± 0.006
+Swin-T,negatif: Normal,1265,,,0.002 ± 0.002
+Swin-T,negatif: No Lung Opacity / Not Normal,1688,,,0.157 ± 0.004
+Swin-T,lesi kecil (0%-6% citra),286,,0.453 ± 0.008,
+Swin-T,lesi sedang (6%-14% citra),286,,0.604 ± 0.014,
+Swin-T,lesi besar (14%-100% citra),287,,0.830 ± 0.020,
+Swin-T,1 lesi,373,,0.500 ± 0.011,
+Swin-T,>=2 lesi,486,,0.729 ± 0.014,
+Swin-T,usia <40,1238,0.894 ± 0.005,0.662 ± 0.023,0.099 ± 0.011
+Swin-T,usia 40-59,1628,0.910 ± 0.004,0.654 ± 0.008,0.087 ± 0.004
+Swin-T,usia >=60,946,0.859 ± 0.003,0.543 ± 0.031,0.086 ± 0.010
+Swin-T,jenis kelamin F,1620,0.898 ± 0.005,0.609 ± 0.022,0.085 ± 0.003
+Swin-T,jenis kelamin M,2192,0.887 ± 0.003,0.643 ± 0.010,0.094 ± 0.003
+Swin-T,posisi AP,1739,0.842 ± 0.003,0.709 ± 0.021,0.196 ± 0.011
+Swin-T,posisi PA,2073,0.885 ± 0.008,0.356 ± 0.054,0.030 ± 0.010

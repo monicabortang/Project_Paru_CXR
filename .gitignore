@@ -13,3 +13,24 @@ stage_2_*.csv
 GCP Credits Request Link*.txt
 kaggle_bundle.zip
 kaggle_bundle/
+
+# salinan lokal hasil Colab dari Google Drive (sumber aslinya di Drive, ±50 MB)
+hasil_colab/
+
+# pengaturan lokal Claude Code / editor
+.claude/
+.vscode/
+.idea/
+
+# lingkungan Python lokal & rahasia
+.venv/
+venv/
+.env
+kaggle.json
+
+# file sementara OS / Office
+Thumbs.db
+desktop.ini
+.DS_Store
+~$*
+*.log

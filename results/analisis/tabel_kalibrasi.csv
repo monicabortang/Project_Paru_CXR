@@ -1,0 +1,9 @@
+model,uji,versi,T,brier,ece,nll
+EfficientNet-B0,all,asli,1.000 ± 0.000,0.110 ± 0.003,0.042 ± 0.015,0.360 ± 0.007
+EfficientNet-B0,all,temp_scaled,1.248 ± 0.120,0.110 ± 0.003,0.036 ± 0.021,0.355 ± 0.010
+EfficientNet-B0,kermany,asli,1.000 ± 0.000,0.352 ± 0.047,0.425 ± 0.041,0.991 ± 0.151
+EfficientNet-B0,kermany,temp_scaled,1.248 ± 0.120,0.322 ± 0.030,0.393 ± 0.025,0.873 ± 0.083
+Swin-T,all,asli,1.000 ± 0.000,0.108 ± 0.001,0.042 ± 0.006,0.348 ± 0.011
+Swin-T,all,temp_scaled,1.382 ± 0.109,0.106 ± 0.001,0.027 ± 0.008,0.335 ± 0.002
+Swin-T,kermany,asli,1.000 ± 0.000,0.364 ± 0.058,0.423 ± 0.061,1.203 ± 0.216
+Swin-T,kermany,temp_scaled,1.382 ± 0.109,0.327 ± 0.044,0.394 ± 0.053,0.958 ± 0.119

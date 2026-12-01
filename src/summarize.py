@@ -23,7 +23,20 @@ from .common import paired_bootstrap_auc_diff
 
 
 def mean_std(s: pd.Series) -> str:
-    return f"{s.mean():.4f} ± {s.std(ddof=0):.4f}" if len(s) > 1 else f"{s.mean():.4f}"
+    # std sampel (ddof=1): dengan hanya 3 seed, ddof=0 meremehkan variasi antar seed
+    return f"{s.mean():.4f} ± {s.std(ddof=1):.4f}" if len(s) > 1 else f"{s.mean():.4f}"
+
+
+def holm(p: pd.Series) -> pd.Series:
+    """Koreksi Holm-Bonferroni untuk banyak uji sekaligus (mengendalikan FWER)."""
+    order = p.sort_values().index
+    m = len(p)
+    adj = pd.Series(index=p.index, dtype=float)
+    running = 0.0
+    for i, idx in enumerate(order):
+        running = max(running, min(1.0, (m - i) * p[idx]))
+        adj[idx] = running
+    return adj
 
 
 def ensemble_preds(runs: Path, run_tag: str, model: str, test: str):
@@ -106,7 +119,11 @@ def main():
                 pairs.append({"perbandingan": f"latih AP - latih PA ({model})",
                               "skenario": kind, "uji": test, "dAUC": d,
                               "ci_lo": lo, "ci_hi": hi, "p": pv})
-    pd.DataFrame(pairs).round(4).to_csv(out / "tabel_uji_berpasangan.csv", index=False)
+    pairs = pd.DataFrame(pairs)
+    if len(pairs):
+        pairs["p_holm"] = holm(pairs.p)
+        pairs["signifikan_holm"] = pairs.p_holm < 0.05
+    pairs.round(4).to_csv(out / "tabel_uji_berpasangan.csv", index=False)
 
     with pd.option_context("display.width", 220, "display.max_columns", 20,
                            "display.max_colwidth", 40):
@@ -114,7 +131,7 @@ def main():
         print()
         print(pd.DataFrame(rows).to_string(index=False))
         print()
-        print(pd.DataFrame(pairs).round(4).to_string(index=False))
+        print(pairs.round(4).to_string(index=False))
     print(f"\nTabel tersimpan di {out}")
 
 
