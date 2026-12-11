@@ -3,6 +3,16 @@
 Project Mata Kuliah Kecerdasan Buatan — Topik **RCH-2: AI untuk Deteksi Dini Penyakit dari Citra Medis**
 Kelompok 08 · Dataset utama: RSNA Pneumonia Detection Challenge · Uji eksternal: Kermany (Guangzhou)
 
+## Hasil utama (set uji tetap RSNA, rerata ± SD 3 seed)
+| Model | AUC semua | AUC AP | AUC PA | AUC Kermany (eksternal) |
+|---|---|---|---|---|
+| EfficientNet-B0 | 0,885 ± 0,003 | 0,840 ± 0,006 | 0,864 ± 0,005 | 0,910 ± 0,032 |
+| Swin-T | 0,892 ± 0,003 | 0,842 ± 0,002 | 0,885 ± 0,006 | 0,901 ± 0,031 |
+
+**Pergeseran posisi (set matched):** model yang dilatih pada AP kehilangan AUC **0,068** (EfficientNet-B0) dan **0,064** (Swin-T) pada uji PA dibanding model yang dilatih pada PA. Pada pembagian *natural* efek ini hampir tak terlihat karena tertutupi perbedaan prevalensi (38% AP vs 9% PA) — alasan rancangan *matched* dipakai.
+Swin-T unggul tipis secara keseluruhan (ΔAUC 0,006; p = 0,027) dan jelas pada PA (p = 0,001); EfficientNet-B0 lebih baik pada Kermany (p = 0,031). Sensitivitas pada PA dan Kermany rendah walau AUC tinggi → ambang perlu dikalibrasi per lokasi.
+Rincian: `results/all_results.csv`, `results/tables/`, laporan di `laporan/`.
+
 ## Pertanyaan penelitian
 1. Seberapa baik CNN (EfficientNet-B0) dan transformer (Swin-T) mendeteksi opasitas pneumonia pada RSNA (in-domain)?
 2. Seberapa besar penurunan performa bila model dilatih pada satu posisi (AP) lalu diuji pada posisi lain (PA), dan sebaliknya, **setelah faktor pengganggu disamakan**?
@@ -12,8 +22,8 @@ Kelompok 08 · Dataset utama: RSNA Pneumonia Detection Challenge · Uji eksterna
 ## Model
 | Peran | Model (timm) | Parameter | Alasan |
 |---|---|---|---|
-| Baseline | `efficientnet_b0` | 5,3 jt | CNN ringan dan kuat; cepat di GPU Kaggle |
-| Model utama | `swin_tiny_patch4_window7_224` | 28 jt | Transformer hierarkis; lebih efisien data daripada ViT-B/16 pada data ±26 ribu citra; mudah dibuat Grad-CAM |
+| Baseline | `efficientnet_b0` | 4,0 jt | CNN ringan dan kuat; cepat di GPU Kaggle |
+| Model utama | `swin_tiny_patch4_window7_224` | 27,5 jt | Transformer hierarkis; lebih efisien data daripada ViT-B/16 pada data ±26 ribu citra; mudah dibuat Grad-CAM |
 
 Keduanya memakai bobot ImageNet, input 224×224, AdamW + cosine LR + warmup 1 epoch, AMP, early stopping (AUC validasi, patience 4).
 
@@ -52,12 +62,18 @@ src/evaluate.py       metrik, CI, subkelompok, confusion matrix, efisiensi
 src/gradcam.py        Grad-CAM + pointing game / energy-in-box / IoU / border energy
 src/summarize.py      tabel laporan (mean ± std antar seed, domain shift, uji berpasangan)
 scripts/run_experiments.py  grid eksperimen yang bisa dilanjutkan
-notebooks/kaggle_runner.ipynb  urutan lengkap di Kaggle
-app.py                demo Gradio (Progress 7)
+notebooks/colab_progress4_5.ipynb  pelatihan + laporan otomatis di Google Colab (disarankan)
+notebooks/kaggle_runner.ipynb      alternatif di Kaggle
+scripts/make_progress*_report.py   laporan Progress 3–7 (.docx) dari hasil asli
+scripts/make_final_report.py       Laporan Akhir (.docx)
+mobile_app/           web app HP ParuScan (Flask + PWA)
+app.py                demo Gradio sederhana
 ```
 
-## Cara menjalankan (Kaggle)
-Buka `notebooks/kaggle_runner.ipynb` di Kaggle (GPU T4, Internet On, tambahkan data kompetisi RSNA + `paultimothymooney/chest-xray-pneumonia`). Secara manual:
+## Cara menjalankan
+**Google Colab (disarankan):** buka `notebooks/colab_progress4_5.ipynb`, simpan token Kaggle di *Secrets* dengan nama `KAGGLE_API_TOKEN`, pilih GPU T4, lalu *Run all*. Hasil (runs, results, laporan) tersimpan di Google Drive dan pelatihan otomatis dilanjutkan bila terputus.
+
+**Kaggle:** buka `notebooks/kaggle_runner.ipynb` di Kaggle (GPU T4, Internet On, tambahkan data kompetisi RSNA + `paultimothymooney/chest-xray-pneumonia`). Secara manual:
 ```bash
 python -m src.prepare_data --rsna_dir /kaggle/input/rsna-pneumonia-detection-challenge --out_dir /kaggle/working/data
 python -m src.eda          --meta /kaggle/working/data/metadata.csv --img_root /kaggle/working/data
@@ -67,7 +83,7 @@ python scripts/run_experiments.py --group smoke --splits /kaggle/working/splits 
 python scripts/run_experiments.py --group core  --splits /kaggle/working/splits --img_root /kaggle/working/data \
        --external kermany=/kaggle/working/external/kermany/kermany.csv
 python -m src.summarize
-python app.py --run runs/S1_all/swin_tiny_patch4_window7_224/seed0 --share
+python scripts/make_final_report.py --out "laporan/08_Laporan Akhir.docx"
 ```
 
 ## Estimasi komputasi (GPU T4, perkiraan kasar)
@@ -80,6 +96,9 @@ Kuota GPU Kaggle ±30 jam/minggu → cukup, asalkan dibagi ke beberapa sesi (run
 
 ## Reprodusibilitas
 Seed split = 42; seed pelatihan = 0, 1, 2. Semua hyperparameter tersimpan di `runs/**/config.json`, metrik di `metrics.json`, dan rekap di `results/all_results.csv`.
+
+## Data dan bobot model
+Data RSNA/Kermany **tidak** disimpan di repo (lihat `.gitignore`); unduh dari Kaggle. Bobot model terlatih (`best.pt`) dibagikan lewat tautan Google Drive di laporan akhir.
 
 ## Penggunaan AI generatif
 Kerangka kode disusun dengan bantuan Claude (Anthropic) lalu ditinjau, dijalankan, dan diuji oleh anggota kelompok.
