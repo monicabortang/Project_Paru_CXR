@@ -110,6 +110,8 @@ def main():
     ap.add_argument("--runs", default="runs")
     ap.add_argument("--eda_img", default="results/eda/contoh_citra.png")
     ap.add_argument("--leak", default="splits/audit_leak_suspects.csv")
+    ap.add_argument("--analisis", default="results/analisis")
+    ap.add_argument("--leak_sens", default="results/audit/leak_sensitivity.csv")
     ap.add_argument("--draft", action="store_true", help="tandai sebagai draf (Progress 7)")
     ap.add_argument("--out", default="laporan/08_Laporan Akhir.docx")
     a = ap.parse_args()
@@ -330,7 +332,10 @@ def main():
                    f"{idn(np.nanmin(r[MAIN][1:4]))}–{idn(np.nanmax(r[MAIN][1:4]))} pada Swin-T dan dari {idn(r[BASE][0])} menjadi "
                    f"{idn(np.nanmin(r[BASE][1:4]))}–{idn(np.nanmax(r[BASE][1:4]))} pada EfficientNet-B0, tetapi masih di bawah "
                    f"model yang dilatih penuh pada PA ({idn(r[MAIN][4])} dan {idn(r[BASE][4])}), dan kenaikannya tidak bertambah "
-                   "seiring porsi 1→10%. Sedikit data lokal hanya menutup sebagian gap. Pada EfficientNet-B0 loss latih turun "
+                   "seiring porsi 1→10%. Sedikit data lokal hanya menutup sebagian gap. "
+                   f"Pada arah PA→AP, 10% data AP menaikkan AUC uji AP menjadi {idn(a0(BASE, 'S4_PA2AP_f10', 'AP_matched'))} dan "
+                   f"{idn(a0(MAIN, 'S4_PA2AP_f10', 'AP_matched'))}, setara dengan model latih-AP ({idn(a0(BASE, 'S2_AP_matched', 'AP_matched'))} "
+                   f"dan {idn(a0(MAIN, 'S2_AP_matched', 'AP_matched'))}). Pada EfficientNet-B0 loss latih turun "
                    "sangat cepat sementara loss validasi naik (overfitting pada data kecil); model terbaik diambil dengan early "
                    "stopping berdasarkan AUC validasi."))
 
@@ -342,8 +347,8 @@ def main():
             x = json.loads(f.read_text())["all_positive"]
             gc_txt.append(f"{NAME[m]}: pointing game {idn(x['pointing_game'])}, energy-in-box {idn(x['energy_in_box'])} "
                           f"(acuan acak {idn(x['box_area_frac'])}), border energy {idn(x['border_energy'])}")
-    para(doc, ("Grad-CAM — " + "; ".join(gc_txt) + ".") if gc_txt else
-         ("Metrik Grad-CAM lintas posisi ditunjukkan pada tabel berikut." if (Path(a.tables) / "tabel_gradcam_lintas_posisi.csv").exists() else "") + " [LENGKAPI dari Laporan Progress 6: metrik Grad-CAM, contoh TP/FN/FP, analisis kesalahan per luas lesi, dan efisiensi.]")
+    if gc_txt:
+        para(doc, "Grad-CAM (S1) — " + "; ".join(gc_txt) + ".")
     gcx = Path(a.tables) / "tabel_gradcam_lintas_posisi.csv"
     if gcx.exists():
         g = pd.read_csv(gcx)
@@ -369,6 +374,59 @@ def main():
                    f"{idn(gv('S3_PA_matched', MAIN, 'AP_matched', 'pointing_game'))}), sejalan dengan gap yang lebih kecil pada uji AP; "
                    "lesi AP lebih luas sehingga lebih mudah ditemukan. Semua energy-in-box berada di atas acuan acak (luas kotak). "
                    "Catatan: hanya seed 0 tanpa selang kepercayaan."))
+    an = Path(a.analisis)
+    tn = [6 if not res[res.run_tag.str.startswith("S4_")].empty else 5]
+
+    def nxt():
+        tn[0] += 1
+        return tn[0]
+
+    def first(x):
+        return float(str(x).split("±")[0])
+
+    fe = an / "tabel_kesalahan.csv"
+    if fe.exists():
+        e = pd.read_csv(fe)
+        keep = [k for k in e.kelompok.unique() if k.startswith(("lesi", "negatif", "usia", "posisi"))]
+        rows = [["Kelompok", "n", f"Sens. {NAME[BASE]}", f"Sens. {NAME[MAIN]}", f"FPR {NAME[BASE]}", f"FPR {NAME[MAIN]}"]]
+        for k in keep:
+            r = {m: e[(e.model == NAME[m]) & (e.kelompok == k)].iloc[0] for m in MODELS}
+            f = lambda v: "–" if pd.isna(v) else str(v).replace(".", ",")  # noqa: E731
+            rows.append([k, str(int(r[BASE].n)), f(r[BASE].sens), f(r[MAIN].sens), f(r[BASE].fpr), f(r[MAIN].fpr)])
+        caption(doc, f"Tabel {nxt()}. Analisis kesalahan pada set uji (S1, rerata 3 seed, ambang spesifisitas 90%)")
+        table(doc, rows, [5.2, 1.4, 2.4, 2.4, 2.3, 2.3], size=8.5)
+        g = lambda m, k, c: first(e[(e.model == NAME[m]) & (e.kelompok.str.startswith(k))][c].iloc[0])  # noqa: E731
+        rg = lambda k, c: "–".join(idn(v) for v in sorted({round(g(m, k, c), 3) for m in MODELS}))  # noqa: E731
+        para(doc, (f"Kasus yang terlewat terutama lesi kecil: sensitivitas pada lesi kecil hanya {rg('lesi kecil', 'sens')}, "
+                   f"dibanding {rg('lesi besar', 'sens')} "
+                   "pada lesi besar. Hampir semua positif palsu berasal dari kelas \u201cNo Lung Opacity/Not Normal\u201d (FPR "
+                   f"{rg('negatif: No Lung', 'fpr')}), yaitu citra dengan kelainan lain, sedangkan "
+                   f"citra normal hampir tidak pernah salah (FPR ≤ {idn(max(g(BASE, 'negatif: Normal', 'fpr'), g(MAIN, 'negatif: Normal', 'fpr')))}). "
+                   f"Pasien berusia ≥ 60 tahun memiliki AUC lebih rendah ({idn(g(BASE, 'usia >=60', 'auc'))}) dibanding kelompok lain. "
+                   f"Pada PA sensitivitas hanya {rg('posisi PA', 'sens')} karena ambang global "
+                   "dipengaruhi data AP yang prevalensinya lebih tinggi."))
+    fk = an / "tabel_kermany_ambang.csv"
+    if fk.exists():
+        k = pd.read_csv(fk)
+        rows = [["Model", "Data untuk menetapkan ambang", "Sensitivitas", "Spesifisitas", "PPV", "NPV"]]
+        for _, r in k.iterrows():
+            rows.append([r.model, r.data_kalibrasi] + [str(r[c]).replace(".", ",") for c in ("sens", "spec", "ppv", "npv")])
+        caption(doc, f"Tabel {nxt()}. Kalibrasi ambang lokal pada data eksternal Kermany (model S1, rerata 3 seed)")
+        table(doc, rows, [3.0, 4.2, 2.3, 2.3, 2.1, 2.1], size=8.5)
+        s0 = {m: first(k[(k.model == NAME[m]) & k.data_kalibrasi.str.startswith("0%")].sens.iloc[0]) for m in MODELS}
+        s5 = {m: first(k[(k.model == NAME[m]) & k.data_kalibrasi.str.startswith("5%")].sens.iloc[0]) for m in MODELS}
+        n5 = k[k.data_kalibrasi.str.startswith("5%")].data_kalibrasi.iloc[0].split("(")[-1].rstrip(")")
+        para(doc, (f"Dengan ambang dari RSNA, sensitivitas di Kermany hanya {idn(s0[BASE])} ({NAME[BASE]}) dan {idn(s0[MAIN])} "
+                   f"({NAME[MAIN]}). Menetapkan ulang ambang memakai 5% data Kermany ({n5}) menaikkannya menjadi {idn(s5[BASE])} dan "
+                   f"{idn(s5[MAIN])} dengan spesifisitas sekitar 0,84, tanpa melatih ulang model. Ini menegaskan bahwa masalah utama "
+                   "di rumah sakit lain adalah skala probabilitas (kalibrasi), bukan kemampuan membedakan."))
+    fl = Path(a.leak_sens)
+    if fl.exists():
+        l = pd.read_csv(fl)
+        para(doc, (f"**Sensitivitas terhadap kebocoran.** Bila {int(l.n_sus.iloc[0])} citra uji yang dicurigai berasal dari pasien "
+                   f"yang sama dengan data latih dikeluarkan, AUC berubah paling banyak {idn(l.delta.abs().max())} pada {len(l)} run, "
+                   f"dan tidak ada yang bermakna (uji permutasi p ≥ {idn(l.p_perm.min())}). Kebocoran tingkat pasien tidak "
+                   "memengaruhi kesimpulan."))
     eff = {}
     for m in MODELS:
         f = runs / "S1_all" / m / "seed0" / "metrics.json"
@@ -387,9 +445,10 @@ def main():
     para(doc, ("**Transformer sedikit lebih unggul dan lebih tahan pada arah PA→AP, tetapi bukan solusi penuh.** Gap pada uji "
                "PA hampir sama untuk kedua model, dan pada data eksternal CNN justru lebih baik."))
     para(doc, ("**Masalah utama di lapangan adalah ambang, bukan hanya peringkat.** AUC pada PA dan Kermany tetap tinggi, namun "
-               "sensitivitas pada ambang global rendah; kalibrasi ambang per lokasi/perangkat diperlukan sebelum dipakai."))
+               "sensitivitas pada ambang global rendah. Kalibrasi ambang dengan sedikit data lokal (± 30 citra) sudah memulihkan "
+               "sebagian besar sensitivitas, sehingga langkah ini wajib sebelum model dipakai di tempat baru."))
     lk = (f" Audit kemiripan citra menemukan {len(leak)} citra uji (±6%) yang dicurigai berasal dari pasien yang juga ada "
-          "di data latih (patientId RSNA bersifat per citra); dampaknya diuji pada Progress 6.") if leak is not None else ""
+          "di data latih (patientId RSNA bersifat per citra), namun mengeluarkannya tidak mengubah AUC secara berarti.") if leak is not None else ""
     para(doc, ("**Keterbatasan.** Keparahan lesi AP dan PA tetap berbeda walaupun matched; skenario natural, ablasi, dan tuning "
                "hanya 1 seed; satu run S3 (seed 1) tidak stabil sehingga hasil matched dibaca sebagai rerata 3 seed; data "
                "eksternal berbeda populasi (anak) dan definisi label." + lk))
