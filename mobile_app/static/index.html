@@ -52,6 +52,15 @@
         </label>
       </div>
       <p class="hint">Gunakan file asli (PNG, JPG, atau DICOM) bila memungkinkan. Foto layar monitor dengan kamera dapat menurunkan akurasi.</p>
+      <div class="field">
+        <span class="label">Posisi foto</span>
+        <div class="seg small" id="viewSeg" role="radiogroup" aria-label="Posisi foto">
+          <button data-view="auto" class="active" role="radio" aria-checked="true">Otomatis</button>
+          <button data-view="AP" role="radio" aria-checked="false">AP</button>
+          <button data-view="PA" role="radio" aria-checked="false">PA</button>
+        </div>
+        <p class="hint" id="viewHint">AP: pasien berbaring/alat portabel. PA: pasien berdiri. Model terbukti kurang peka pada foto PA, jadi tiap posisi memakai ambang sendiri. Otomatis: dibaca dari DICOM bila ada.</p>
+      </div>
       <button id="analyzeBtn" class="btn primary block" disabled>Analisis</button>
     </section>
 
@@ -66,6 +75,7 @@
         <div class="right">
           <div class="label">Ambang</div>
           <div id="thrValue" class="thr">–</div>
+          <div id="thrSource" class="thrsrc"></div>
         </div>
       </div>
       <div class="bar" aria-hidden="true">
@@ -87,6 +97,32 @@
         <dt>Waktu proses</dt><dd id="metaTime">–</dd>
       </dl>
       <button id="againBtn" class="btn secondary block">Periksa citra lain</button>
+    </section>
+
+    <section class="card" id="calibCard">
+      <details id="calibDetails">
+        <summary><h2>Kalibrasi untuk rumah sakit/perangkat ini <span class="opt">opsional</span></h2></summary>
+        <p class="hint">Hasil penelitian kami: di rumah sakit lain model tetap bisa membedakan sakit dan sehat, tetapi ambangnya
+          tidak cocok sehingga banyak kasus terlewat. Unggah sedikit citra lokal yang labelnya sudah diketahui (disarankan
+          minimal 10 positif dan 20 negatif); aplikasi menghitung ambang baru pada spesifisitas 90%. Gambar hanya dinilai,
+          tidak disimpan. Ambang disimpan di perangkat ini saja.</p>
+        <div class="calibrow">
+          <label class="btn secondary">Citra positif (pneumonia)
+            <input id="calibPos" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg,.dcm" multiple hidden>
+          </label>
+          <span id="calibPosN" class="count">0 file</span>
+        </div>
+        <div class="calibrow">
+          <label class="btn secondary">Citra negatif (normal/lainnya)
+            <input id="calibNeg" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg,.dcm" multiple hidden>
+          </label>
+          <span id="calibNegN" class="count">0 file</span>
+        </div>
+        <button id="calibBtn" class="btn primary block" disabled>Hitung ambang lokal</button>
+        <div id="calibProgress" class="hint" hidden></div>
+        <div id="calibResult" class="calibresult" hidden></div>
+        <div id="calibActive" class="banner ok" hidden></div>
+      </details>
     </section>
 
     <section class="card" id="historyCard" hidden>

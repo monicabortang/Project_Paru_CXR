@@ -1,5 +1,5 @@
 // Service worker: simpan tampilan aplikasi agar cepat dibuka; API selalu lewat jaringan.
-const CACHE = "paruscan-v1";
+const CACHE = "paruscan-v2";
 const SHELL = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest",
                "icons/icon-192.png", "icons/icon-512.png"];
 

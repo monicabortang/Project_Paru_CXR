@@ -34,3 +34,6 @@ desktop.ini
 .DS_Store
 ~$*
 *.log
+
+# contoh citra untuk mencoba kalibrasi lokal di aplikasi
+demo_kalibrasi/

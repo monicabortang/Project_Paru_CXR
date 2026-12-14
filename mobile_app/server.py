@@ -1,7 +1,7 @@
 """Server ParuScan: API inferensi + Web App mobile (PWA).
 
 Menjalankan (dari folder project):
-  python -m mobile_app.server --run runs/S1_all/swin_tiny_patch4_window7_224/seed0
+  python -m mobile_app.server --run model
   python -m mobile_app.server --demo          # uji tampilan sebelum model dilatih
 
 Lalu buka di HP (satu jaringan Wi-Fi dengan laptop): http://<IP-laptop>:8000
@@ -10,7 +10,9 @@ Alamat IP ditampilkan saat server mulai.
 Endpoint:
   GET  /             aplikasi web mobile
   GET  /api/info     info model (nama, skenario latih, ambang, mode demo)
-  POST /api/predict  form-data 'image' (PNG/JPG/DICOM) -> JSON hasil + Grad-CAM
+  POST /api/predict  form-data 'image' (PNG/JPG/DICOM), opsional 'view' (AP/PA/auto) dan
+                     'threshold' (ambang lokal 0-1) -> JSON hasil + Grad-CAM
+  POST /api/score    form-data 'image' -> probabilitas saja (untuk kalibrasi ambang lokal)
 """
 from __future__ import annotations
 
@@ -54,8 +56,29 @@ def create_app(predictor) -> Flask:
         data = f.read()
         if not data:
             return jsonify(error="File kosong."), 400
+        local = request.form.get("threshold")
         try:
-            return jsonify(predictor.predict(data, f.filename))
+            local = float(local) if local not in (None, "") else None
+        except ValueError:
+            local = None
+        if local is not None and not 0.0 < local < 1.0:
+            local = None
+        try:
+            return jsonify(predictor.predict(data, f.filename, request.form.get("view", ""), local))
+        except ValueError as e:
+            return jsonify(error=str(e)), 422
+        except Exception as e:  # noqa: BLE001
+            app.logger.exception("Gagal memproses gambar")
+            return jsonify(error=f"Gagal memproses gambar: {type(e).__name__}"), 500
+
+    @app.post("/api/score")
+    def score():
+        f = request.files.get("image")
+        data = f.read() if f is not None else b""
+        if not data:
+            return jsonify(error="Tidak ada file gambar yang dikirim."), 400
+        try:
+            return jsonify(predictor.score(data, f.filename))
         except ValueError as e:
             return jsonify(error=str(e)), 422
         except Exception as e:  # noqa: BLE001

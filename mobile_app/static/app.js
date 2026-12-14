@@ -2,6 +2,8 @@
 
 const $ = (id) => document.getElementById(id);
 const HISTORY_KEY = "paruscan_history_v1";
+const CALIB_KEY = "paruscan_local_threshold_v1";
+let viewChoice = "auto";
 const MAX_UPLOAD_SIDE = 1600; // foto kamera diperkecil sebelum dikirim
 
 let currentFile = null;
@@ -77,6 +79,9 @@ async function analyze() {
     const fd = new FormData();
     const f = await shrinkIfNeeded(currentFile);
     fd.append("image", f, f.name);
+    fd.append("view", viewChoice);
+    const cal = readCalib();
+    if (cal) fd.append("threshold", String(cal.thr));
     const r = await fetch("api/predict", { method: "POST", body: fd });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || `Server error (${r.status})`);
@@ -117,6 +122,7 @@ function showResult(d) {
   v.append(document.createTextNode(d.verdict));
   $("probValue").textContent = pct(d.probability);
   $("thrValue").textContent = pct(d.threshold);
+  $("thrSource").textContent = d.threshold_label || "";
   const fill = $("barFill");
   fill.className = "fill" + (d.positive ? " pos" : "");
   fill.style.width = "0";
@@ -154,6 +160,118 @@ $("againBtn").addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: "smooth" });
   $("fileInput").click();
 });
+
+// ---------------------------------------------------------------- posisi foto
+document.querySelectorAll("#viewSeg button").forEach((b) => {
+  b.addEventListener("click", () => {
+    viewChoice = b.dataset.view;
+    document.querySelectorAll("#viewSeg button").forEach((x) => {
+      x.classList.toggle("active", x === b);
+      x.setAttribute("aria-checked", x === b);
+    });
+  });
+});
+
+// ---------------------------------------------------------------- kalibrasi ambang lokal
+const TARGET_SPEC = 0.90;
+function readCalib() {
+  try { return JSON.parse(localStorage.getItem(CALIB_KEY) || "null"); } catch { return null; }
+}
+function writeCalib(c) {
+  try { c ? localStorage.setItem(CALIB_KEY, JSON.stringify(c)) : localStorage.removeItem(CALIB_KEY); } catch { /* diblokir */ }
+}
+// Sama dengan src/common.py: ambang terkecil dengan spesifisitas >= target pada citra negatif.
+function thresholdAtSpec(negProbs, target) {
+  const neg = [...negProbs].sort((a, b) => a - b);
+  const k = Math.min(Math.max(Math.ceil(target * neg.length) - 1, 0), neg.length - 1);
+  return neg[k] + 1e-6;
+}
+function rates(pos, neg, thr) {
+  return { sens: pos.filter((p) => p >= thr).length / pos.length,
+           spec: neg.filter((p) => p < thr).length / neg.length };
+}
+function updateCalibButtons() {
+  const np = $("calibPos").files.length, nn = $("calibNeg").files.length;
+  $("calibPosN").textContent = `${np} file`;
+  $("calibNegN").textContent = `${nn} file`;
+  $("calibBtn").disabled = !(np >= 3 && nn >= 5);
+}
+$("calibPos").addEventListener("change", updateCalibButtons);
+$("calibNeg").addEventListener("change", updateCalibButtons);
+
+async function scoreFiles(files, label, done, total) {
+  const out = [];
+  for (const file of files) {
+    const fd = new FormData();
+    const f = await shrinkIfNeeded(file);
+    fd.append("image", f, f.name);
+    const r = await fetch("api/score", { method: "POST", body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(`${file.name}: ${d.error || r.status}`);
+    out.push(d.probability);
+    done.n += 1;
+    $("calibProgress").textContent = `Menilai citra ${label}… ${done.n}/${total}`;
+  }
+  return out;
+}
+
+async function runCalibration() {
+  const pf = [...$("calibPos").files], nf = [...$("calibNeg").files];
+  const done = { n: 0 }, total = pf.length + nf.length;
+  $("calibBtn").disabled = true;
+  $("calibProgress").hidden = false;
+  $("calibResult").hidden = true;
+  try {
+    const pos = await scoreFiles(pf, "positif", done, total);
+    const neg = await scoreFiles(nf, "negatif", done, total);
+    const info = await (await fetch("api/info", { cache: "no-store" })).json();
+    const thr = thresholdAtSpec(neg, TARGET_SPEC);
+    const now = rates(pos, neg, thr), old = rates(pos, neg, info.threshold);
+    const cal = { thr, n_pos: pos.length, n_neg: neg.length, sens: now.sens, spec: now.spec,
+                  t: new Date().toISOString(), model: info.model };
+    $("calibResult").innerHTML = "";
+    const tbl = document.createElement("table");
+    [["", "Ambang bawaan", "Ambang lokal"],
+     ["Ambang", pct(info.threshold), pct(thr)],
+     ["Sensitivitas (positif terdeteksi)", pct(old.sens), pct(now.sens)],
+     ["Spesifisitas (negatif benar)", pct(old.spec), pct(now.spec)]].forEach((row, i) => {
+      const tr = document.createElement("tr");
+      row.forEach((c) => { const td = document.createElement(i ? "td" : "th"); td.textContent = c; tr.append(td); });
+      tbl.append(tr);
+    });
+    const note = document.createElement("p");
+    note.className = "hint";
+    note.textContent = `Dihitung dari ${pos.length} citra positif dan ${neg.length} citra negatif. ` +
+      (neg.length < 20 ? "Jumlah citra negatif sedikit, ambang bisa kurang stabil. " : "") +
+      "Diukur pada citra yang sama dengan yang dipakai untuk kalibrasi, jadi angka ini cenderung optimistis.";
+    const use = document.createElement("button");
+    use.className = "btn primary block";
+    use.textContent = "Pakai ambang lokal ini";
+    use.addEventListener("click", () => { writeCalib(cal); renderCalib(); });
+    $("calibResult").append(tbl, note, use);
+    $("calibResult").hidden = false;
+  } catch (err) {
+    alertBox("Kalibrasi gagal: " + (err instanceof TypeError ? "tidak dapat terhubung ke server." : err.message));
+  } finally {
+    $("calibProgress").hidden = true;
+    updateCalibButtons();
+  }
+}
+$("calibBtn").addEventListener("click", runCalibration);
+
+function renderCalib() {
+  const c = readCalib(), box = $("calibActive");
+  box.hidden = !c;
+  box.innerHTML = "";
+  if (!c) return;
+  box.append(document.createTextNode(
+    `Ambang lokal aktif: ${pct(c.thr)} (dari ${c.n_pos} positif + ${c.n_neg} negatif). Dipakai untuk semua analisis di perangkat ini.`));
+  const reset = document.createElement("button");
+  reset.className = "link";
+  reset.textContent = "Kembali ke ambang bawaan";
+  reset.addEventListener("click", () => { writeCalib(null); renderCalib(); });
+  box.append(reset);
+}
 
 // ---------------------------------------------------------------- riwayat
 function readHistory() {
@@ -219,3 +337,4 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
 
 loadInfo();
 renderHistory();
+renderCalib();

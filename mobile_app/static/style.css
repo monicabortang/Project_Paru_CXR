@@ -130,3 +130,25 @@ h2 { font-size: 1rem; margin: 0 0 12px; display: flex; align-items: center; gap:
 .spinner { width: 44px; height: 44px; border: 4px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 [hidden] { display: none !important; }
+
+/* --- posisi foto & kalibrasi lokal --- */
+.field { margin: 12px 0 14px; }
+.field > .label { display: block; margin-bottom: 6px; }
+#viewSeg { grid-template-columns: 1fr 1fr 1fr; }
+.seg.small button { padding: 8px 0; font-size: .9rem; }
+.thrsrc { font-size: 11px; color: var(--muted); max-width: 150px; margin-left: auto; line-height: 1.3; }
+#calibCard summary { list-style: none; cursor: pointer; }
+#calibCard summary::-webkit-details-marker { display: none; }
+#calibCard summary h2 { margin: 0; }
+#calibCard summary h2::after { content: "▾"; float: right; color: var(--muted); }
+#calibDetails[open] summary h2::after { content: "▴"; }
+.opt { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 6px; }
+.calibrow { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+.calibrow .btn { flex: 1; }
+.count { min-width: 64px; text-align: right; color: var(--muted); font-size: 14px; }
+.calibresult { margin: 12px 0; font-size: 14px; line-height: 1.5; }
+.calibresult table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+.calibresult td { padding: 4px 0; border-bottom: 1px solid #e3e8ee; }
+.calibresult td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.banner.ok { background: #e7f5ee; color: #135c3a; border: 1px solid #b9e2cc; }
+.banner.ok button { margin-left: 8px; }

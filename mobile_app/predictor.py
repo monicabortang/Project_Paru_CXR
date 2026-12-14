@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import threading
 import time
 from pathlib import Path
@@ -85,6 +86,11 @@ class Predictor:
             model, self.ck = load_run(Path(run_dir), self.device)
             self.demo = False
         self.model = model
+        # ambang per posisi foto (dibuat oleh scripts/calibrate_view_thresholds.py), opsional
+        self.view_thr = {}
+        tf = Path(run_dir) / "thresholds.json" if run_dir and not self.demo else None
+        if tf is not None and tf.exists():
+            self.view_thr = {k: float(v["threshold"]) for k, v in json.loads(tf.read_text())["views"].items()}
         layer, reshape = gradcam_target(model, self.ck["model"])
         self.gc = GradCAM(model, layer, reshape)
         self.lock = threading.Lock()
@@ -94,9 +100,36 @@ class Predictor:
                 "threshold": float(self.ck["thr_spec"]),
                 "target_spec": self.ck.get("target_spec"),
                 "val_auc": self.ck.get("val_auc"), "demo": self.demo,
+                "view_thresholds": self.view_thr,
                 "device": str(self.device)}
 
-    def predict(self, data: bytes, filename: str = "") -> dict:
+    def _prob(self, gray: np.ndarray) -> float:
+        import torch
+
+        from src.data import preprocess_array
+        if self.ck.get("clahe"):
+            gray = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(gray)
+        x = preprocess_array(gray, self.ck["img_size"]).to(self.device)
+        with self.lock, torch.no_grad():
+            return float(torch.sigmoid(self.model(x)).flatten()[0])
+
+    def score(self, data: bytes, filename: str = "") -> dict:
+        """Probabilitas saja (tanpa Grad-CAM), untuk kalibrasi ambang lokal."""
+        gray, info = decode_image(data, filename)
+        return {"probability": round(self._prob(gray), 5), "warnings": info["warnings"]}
+
+    def choose_threshold(self, view: str, dicom_view: str, local: float | None):
+        """Urutan: ambang lokal (kalibrasi pengguna) > ambang posisi foto > ambang global."""
+        if local is not None:
+            return local, "lokal", "Ambang lokal (kalibrasi di perangkat ini)"
+        v = (view or "").upper()
+        if v not in ("AP", "PA"):
+            v = (dicom_view or "").upper()
+        if v in self.view_thr:
+            return self.view_thr[v], v, f"Ambang khusus posisi {v} (validasi, spesifisitas 90%)"
+        return float(self.ck["thr_spec"]), "global", "Ambang global (validasi, spesifisitas 90%)"
+
+    def predict(self, data: bytes, filename: str = "", view: str = "", local_thr: float | None = None) -> dict:
         from src.data import pad_to_square, preprocess_array
         from src.gradcam import overlay
 
@@ -113,11 +146,13 @@ class Predictor:
         ov = overlay(sq, cam, size)
         ov = cv2.resize(ov, (disp, disp), interpolation=cv2.INTER_LINEAR)
         orig = cv2.resize(sq, (disp, disp), interpolation=cv2.INTER_AREA)
-        thr = float(self.ck["thr_spec"])
+        thr, thr_src, thr_label = self.choose_threshold(view, info.get("view", ""), local_thr)
         positive = prob >= thr
         return {
             "probability": round(float(prob), 4),
             "threshold": round(thr, 4),
+            "threshold_source": thr_src,
+            "threshold_label": thr_label,
             "positive": bool(positive),
             "verdict": ("Terindikasi opasitas paru (curiga pneumonia)" if positive
                         else "Tidak terindikasi opasitas paru"),
